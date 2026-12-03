@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopFast IA — Recomendador Inteligente</title>
+  <style>
+    :root { --bg:#f4f6f9; --card:#ffffff; --border:#e2e8f0; --text:#1e293b; --muted:#64748b; --blue:#2563eb; --blue-light:#eff6ff; --green:#10b981; --green-light:#ecfdf5; --amber:#f59e0b; --amber-light:#fffbeb; --red:#ef4444; --red-light:#fef2f2; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; background: var(--bg); color: var(--text); }
+    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon { width: 38px; height: 38px; background: var(--blue); color: white; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+    .logo h1 { margin: 0; font-size: 1.2rem; }
+    .logo p { margin: 2px 0 0 0; font-size: 0.85rem; color: var(--muted); }
+    .links a { text-decoration: none; font-size: 0.85rem; font-weight: 600; color: var(--text); background: #f8fafc; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); margin-left: 8px; }
+    .container { max-width: 1150px; margin: 28px auto; padding: 0 20px; }
+    .steps-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 24px; }
+    .steps-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+    .steps-header h2 { margin: 0; font-size: 1rem; }
+    .speed-badge { background: var(--blue-light); color: var(--blue); font-weight: 700; font-size: 0.85rem; padding: 5px 12px; border-radius: 20px; }
+    .steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .step { border: 2px solid var(--border); border-radius: 12px; padding: 14px; background: #f8fafc; transition: 0.25s; }
+    .step-num { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .step-title { font-size: 0.95rem; font-weight: 700; margin: 4px 0; }
+    .step-desc { font-size: 0.82rem; color: var(--muted); }
+    .step-tag { display: inline-block; margin-top: 8px; font-size: 0.78rem; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: #e2e8f0; color: #475569; }
+    .step.ok { border-color: var(--green); background: var(--green-light); }
+    .step.ok .step-tag { background: var(--green); color: white; }
+    .step.warn { border-color: var(--amber); background: var(--amber-light); }
+    .step.warn .step-tag { background: var(--amber); color: white; }
+    .step.err { border-color: var(--red); background: var(--red-light); }
+    .step.err .step-tag { background: var(--red); color: white; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab-btn { padding: 10px 20px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); font-weight: 600; font-size: 0.92rem; cursor: pointer; color: var(--muted); }
+    .tab-btn.active { background: var(--blue); color: white; border-color: var(--blue); }
+    .layout { display: grid; grid-template-columns: 330px 1fr; gap: 24px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .panel h3 { margin: 0 0 12px 0; font-size: 1.05rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 14px; margin-bottom: 6px; }
+    select, input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; background: white; }
+    .btn { width: 100%; padding: 11px; border-radius: 8px; border: none; font-weight: 600; font-size: 0.9rem; cursor: pointer; margin-top: 12px; }
+    .btn-blue { background: var(--blue); color: white; }
+    .btn-gray { background: #f1f5f9; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn-red { background: var(--red-light); color: #b91c1c; border: 1px solid #fecaca; }
+    .rec-banner { background: var(--blue-light); border: 1px solid #bfdbfe; border-radius: 12px; padding: 18px; margin-bottom: 22px; }
+    .rec-grid, .items-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-top: 14px; }
+    .rec-card { background: white; border: 1px solid #bfdbfe; border-radius: 10px; padding: 14px; }
+    .rec-badge { font-size: 0.75rem; font-weight: 700; color: var(--blue); }
+    .rec-name { font-size: 0.98rem; font-weight: 700; margin: 6px 0 4px 0; }
+    .rec-cat { font-size: 0.8rem; color: var(--muted); }
+    .rec-match { margin-top: 10px; font-size: 0.82rem; font-weight: 700; color: var(--green); }
+    .item-box { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #f8fafc; display: flex; flex-direction: column; justify-content: space-between; }
+    .item-box.active { border: 2px solid var(--blue); background: var(--blue-light); }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+    .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px; text-align: center; }
+    .stat-num { font-size: 1.5rem; font-weight: 800; color: var(--blue); }
+    .stat-txt { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th { text-align: left; background: #f1f5f9; padding: 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px; border-bottom: 1px solid var(--border); }
+    @media (max-width: 850px) { .steps-grid, .layout, .stats-row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-icon">IA</div>
+    <div><h1>ShopFast — Motor de Recomendación</h1><p>Sistema inteligente que sugiere productos según tus gustos y navegación</p></div>
+  </div>
+  <div class="links"><a id="linkGrafana" href="#" target="_blank">Ver Gráficos (Grafana)</a><a href="/api/docs" target="_blank">Ver API Técnica</a></div>
+</header>
+<div class="container">
+  <div class="steps-box">
+    <div class="steps-header"><h2>¿Cómo funciona por dentro cada vez que haces clic?</h2><span class="speed-badge" id="speedBadge">Velocidad de respuesta: lista</span></div>
+    <div class="steps-grid">
+      <div class="step" id="step1"><div class="step-num">Paso 1 · Seguridad</div><div class="step-title">Filtro de Protección</div><div class="step-desc">Revisa que la consulta sea segura y quita productos agotados.</div><div class="step-tag" id="tag1">Esperando</div></div>
+      <div class="step" id="step2"><div class="step-num">Paso 2 · Privacidad</div><div class="step-title">Usuario Anónimo</div><div class="step-desc">Oculta el nombre real del usuario usando un código encriptado.</div><div class="step-tag" id="tag2">Esperando</div></div>
+      <div class="step" id="step3"><div class="step-num">Paso 3 · Velocidad</div><div class="step-title">Memoria Rápida</div><div class="step-desc">Si ya se calculó antes, responde al instante sin gastar recursos.</div><div class="step-tag" id="tag3">Esperando</div></div>
+      <div class="step" id="step4"><div class="step-num">Paso 4 · IA</div><div class="step-title">Cálculo de Gustos</div><div class="step-desc">Combina tu historial con lo que estás mirando ahora mismo.</div><div class="step-tag" id="tag4">Esperando</div></div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" id="btnTab1" onclick="showTab(1)">Probar Recomendador en Vivo</button>
+    <button class="tab-btn" id="btnTab2" onclick="showTab(2)">¿Cómo aprendió la IA? (Datos de Entrenamiento)</button>
+  </div>
+  <div id="tab1View">
+    <div class="layout">
+      <div class="panel">
+        <h3>Elige un usuario para probar</h3>
+        <label>Persona que está navegando:</label>
+        <select id="userSelect" onchange="getRecommendations()">
+          <option value="user_dev_1">Carlos (Le gustan los computadores y monitores)</option>
+          <option value="user_gamer_2">Sofía (Le gustan los videojuegos y tarjetas gráficas)</option>
+          <option value="user_office_3">Andrés (Busca comodidad para trabajar en casa)</option>
+          <option value="nuevo_usuario_999">Visitante Nuevo (Sin historial previo)</option>
+        </select>
+        <label>Producto que está mirando ahora:</label>
+        <input type="text" id="currentView" value="Ninguno (Inicio)" readonly style="background:#f8fafc; font-weight:600;">
+        <button class="btn btn-gray" onclick="resetView()">Volver al inicio (Sin producto)</button>
+        <button class="btn btn-gray" onclick="getRecommendations()">Repetir consulta (Probar Memoria Rápida)</button>
+        <button class="btn btn-red" onclick="testBlock()">Probar bloqueo de seguridad</button>
+      </div>
+      <div class="panel">
+        <div class="rec-banner">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong style="font-size:1.05rem; color:#1e3a8a;">Recomendado para ti por la IA</strong>
+            <span id="reasonBadge" style="font-size:0.8rem; font-weight:600; background:white; padding:4px 10px; border-radius:20px; color:var(--blue);">Calculando...</span>
+          </div>
+          <div class="rec-grid" id="recResults"></div>
+        </div>
+        <h3>Haz clic en cualquier producto para simular que lo estás mirando:</h3>
+        <div class="items-grid" id="catalogGrid"></div>
+      </div>
+    </div>
+  </div>
+  <div id="tab2View" style="display:none;">
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+        <div><h3 style="margin:0;">Datos simulados usados para entrenar la Inteligencia Artificial</h3><p style="margin:4px 0 0 0; font-size:0.85rem; color:var(--muted);" id="trainStatus">Cargando...</p></div>
+        <button class="btn btn-blue" style="width:auto; margin:0; padding:10px 18px;" onclick="retrainAI()">Volver a entrenar con nuevos datos</button>
+      </div>
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-num" id="statInteractions">-</div><div class="stat-txt">Comportamientos simulados</div></div>
+        <div class="stat-box"><div class="stat-num" id="statUsers">-</div><div class="stat-txt">Usuarios anónimos generados</div></div>
+        <div class="stat-box"><div class="stat-num" id="statAccuracy">-</div><div class="stat-txt">Precisión de acierto del modelo</div></div>
+      </div>
+      <h4>Ejemplo de los datos con los que aprendió el sistema (con identidad protegida):</h4>
+      <table><thead><tr><th>Usuario de Prueba</th><th>Código Anónimo (Privacidad)</th><th>Producto</th><th>Acción Simulada</th></tr></thead><tbody id="sampleTable"></tbody></table>
+    </div>
+  </div>
+</div>
+<script>
+  document.getElementById("linkGrafana").href = `http://${window.location.hostname}:3000`;
+  let selectedProduct = null;
+  const PRODUCTS = [
+    { id: "P001", name: "Laptop Pro 16 M3", cat: "Computadores", available: true },
+    { id: "P002", name: "Monitor 4K IPS 27''", cat: "Monitores", available: true },
+    { id: "P003", name: "Teclado Mecánico Inalámbrico", cat: "Periféricos", available: true },
+    { id: "P004", name: "Mouse Ergonómico MX", cat: "Periféricos", available: true },
+    { id: "P005", name: "Audífonos Cancelación Ruido", cat: "Audio", available: true },
+    { id: "P006", name: "Tarjeta Gráfica RTX 4070", cat: "Componentes", available: true },
+    { id: "P007", name: "SSD NVMe 2TB Gen4", cat: "Almacenamiento", available: true },
+    { id: "P008", name: "Silla Ergonómica Mesh", cat: "Mobiliario", available: true },
+    { id: "P009", name: "Docking Station USB-C", cat: "Accesorios", available: true },
+    { id: "P010", name: "Webcam 4K Streaming", cat: "Periféricos", available: false }
+  ];
+  function showTab(num) {
+    document.getElementById("tab1View").style.display = num === 1 ? "block" : "none";
+    document.getElementById("tab2View").style.display = num === 2 ? "block" : "none";
+    document.getElementById("btnTab1").classList.toggle("active", num === 1);
+    document.getElementById("btnTab2").classList.toggle("active", num === 2);
+    if (num === 2) loadTrainInfo();
+  }
+  function renderCatalog() {
+    document.getElementById("catalogGrid").innerHTML = PRODUCTS.map(p => `
+      <div class="item-box ${selectedProduct === p.id ? 'active' : ''}">
+        <div><div style="font-size:0.75rem; color:#64748b; font-weight:600;">${p.cat}</div><div style="font-weight:700; font-size:0.95rem; margin:4px 0;">${p.name}</div>${!p.available ? '<div style="font-size:0.78rem; color:#dc2626; font-weight:600;">Agotado (No se recomienda)</div>' : '<div style="font-size:0.78rem; color:#10b981;">Disponible</div>'}</div>
+        <button class="btn btn-blue" style="padding:8px; font-size:0.82rem; margin-top:10px;" onclick="pickProduct('${p.id}', '${p.name}')">Mirar este producto</button>
+      </div>`).join("");
+  }
+  function pickProduct(id, name) { selectedProduct = id; document.getElementById("currentView").value = name; renderCatalog(); getRecommendations(); }
+  function resetView() { selectedProduct = null; document.getElementById("currentView").value = "Ninguno (Inicio)"; renderCatalog(); getRecommendations(); }
+  function updateSteps(mode, data) {
+    ["step1", "step2", "step3", "step4"].forEach(id => document.getElementById(id).className = "step");
+    if (mode === "blocked") {
+      document.getElementById("step1").classList.add("err"); document.getElementById("tag1").textContent = "Ataque bloqueado";
+      ["tag2","tag3","tag4"].forEach(t => document.getElementById(t).textContent = "Detenido"); return;
+    }
+    document.getElementById("step1").classList.add("ok"); document.getElementById("tag1").textContent = "Todo seguro";
+    document.getElementById("step2").classList.add("ok"); document.getElementById("tag2").textContent = `Código: ${data.user_hash}`;
+    const isCached = data.source.includes("CACHE_HIT"), isNewUser = data.source.includes("FALLBACK");
+    if (isCached) {
+      document.getElementById("step3").classList.add("ok"); document.getElementById("tag3").textContent = "Respondido desde memoria";
+      document.getElementById("tag4").textContent = "No fue necesario recalcular"; document.getElementById("reasonBadge").textContent = "Respuesta instantánea desde memoria";
+    } else {
+      document.getElementById("step3").classList.add("warn"); document.getElementById("tag3").textContent = "Guardado en memoria";
+      if (isNewUser) { document.getElementById("step4").classList.add("warn"); document.getElementById("tag4").textContent = "Sugerencias populares (Usuario nuevo)"; document.getElementById("reasonBadge").textContent = "Modo usuario nuevo (Lo más popular)"; }
+      else { document.getElementById("step4").classList.add("ok"); document.getElementById("tag4").textContent = "Calculado según tus gustos"; document.getElementById("reasonBadge").textContent = "Personalizado según tu perfil"; }
+    }
+    document.getElementById("speedBadge").textContent = `Tiempo de respuesta: ${data.latency_ms} ms (Meta: menos de 200 ms)`;
+  }
+  async function getRecommendations() {
+    const userId = document.getElementById("userSelect").value;
+    let url = `/api/v1/recommendations?userId=${encodeURIComponent(userId)}&top_n=4`;
+    if (selectedProduct) url += `&productId=${encodeURIComponent(selectedProduct)}`;
+    const res = await fetch(url), data = await res.json();
+    if (!res.ok) { updateSteps("blocked", data); document.getElementById("reasonBadge").textContent = "Consulta rechazada"; document.getElementById("recResults").innerHTML = `<div style="grid-column:1/-1; color:#b91c1c; font-weight:600; padding:10px;">Consulta bloqueada por seguridad.</div>`; return; }
+    updateSteps("ok", data);
+    document.getElementById("recResults").innerHTML = data.recommendations.map((r, i) => `<div class="rec-card"><div class="rec-badge">Sugerencia #${i + 1}</div><div class="rec-name">${r.title}</div><div class="rec-cat">${r.category}</div><div class="rec-match">${r.match_score}% compatible contigo</div></div>`).join("");
+  }
+  async function testBlock() {
+    const res = await fetch(`/api/v1/recommendations?userId=${encodeURIComponent("admin'; DROP TABLE users;--")}`), data = await res.json();
+    updateSteps("blocked", data); document.getElementById("reasonBadge").textContent = "Consulta bloqueada";
+    document.getElementById("recResults").innerHTML = `<div style="grid-column:1/-1; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#b91c1c; font-weight:600; padding:12px;">Bloqueado: Se detectó un intento de ataque y se detuvo antes de llegar a la IA.</div>`;
+  }
+  function renderTrain(data) {
+    document.getElementById("trainStatus").textContent = `Modelo activo: ${data.model_version} · Último entrenamiento: ${data.trained_at}`;
+    document.getElementById("statInteractions").textContent = data.metrics.training_samples;
+    document.getElementById("statUsers").textContent = data.metrics.unique_synthetic_users;
+    document.getElementById("statAccuracy").textContent = `${(data.metrics.accuracy * 100).toFixed(1)}%`;
+    const actionMap = { "view_item (peso 1)": "Vio el producto", "add_to_cart (peso 2)": "Lo guardó en favoritos", "purchase (peso 5)": "Lo eligió / compró" };
+    document.getElementById("sampleTable").innerHTML = data.synthetic_dataset_sample.map(row => `<tr><td>${row.raw_user_demo}</td><td><code style="color:#2563eb; font-weight:bold;">${row.user_hash}</code></td><td>${row.product_id}</td><td>${actionMap[row.event_type] || row.event_type}</td></tr>`).join("");
+  }
+  async function loadTrainInfo() { const res = await fetch("/api/v1/training-info"); renderTrain(await res.json()); }
+  async function retrainAI() { document.getElementById("trainStatus").textContent = "Entrenando..."; const res = await fetch("/api/v1/retrain", { method: "POST" }); renderTrain(await res.json()); getRecommendations(); }
+  renderCatalog(); getRecommendations();
+</script>
+</body>
+</html>
