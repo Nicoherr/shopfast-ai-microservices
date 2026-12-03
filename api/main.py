@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
 from train import run_training_pipeline
 
-app = FastAPI(title="ShopFast AI Recommender API", version="1.0.0")
+app = FastAPI(root_path="/api", title="ShopFast AI Recommender API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
