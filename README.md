@@ -22,7 +22,7 @@ La solución está orquestada mediante **Docker Compose** sobre una instancia **
 
 | Servicio / Contenedor | Tecnología | Puerto | Función Principal |
 | :--- | :--- | :--- | :--- |
-| **`web` (Gateway & Frontend)** | Nginx + HTML5/CSS3/JS | `80` | Reverse proxy (`/api/`), interfaz interactiva de tienda y trazabilidad de 4 etapas en vivo. |
+| **`web` (Gateway & Frontend)** | Nginx + HTML5/CSS3/JS | `80` | API Gateway / Reverse proxy (`/api/`), interfaz interactiva de tienda y trazabilidad de 4 etapas en vivo. |
 | **`recommender-api` (Motor IA)** | Python 3.11, FastAPI, NumPy, Joblib | `8000` (interno) | Modelo híbrido (65% Filtrado Colaborativo + 35% Contenido + *Fallback* Cold-Start), caché *Cache-Aside* (TTL 15 min), seudonimización SHA-256 + *Salt* y Guardrails. |
 | **`prometheus` (Telemetría)** | Prometheus | `9090` | Recolección de métricas (`scrape_interval: 5s`) de latencia, volumen de peticiones por origen y consumo de RAM. |
 | **`grafana` (Observabilidad)** | Grafana | `3000` | Tablero en tiempo real de rendimiento, bloqueos de seguridad y memoria del microservicio. |
@@ -55,15 +55,33 @@ La solución está orquestada mediante **Docker Compose** sobre una instancia **
 
 ---
 
-## 4. Estructura del Repositorio
+## 4. Arquitectura de Seguridad, Autenticación, HTTPS y Cumplimiento
+
+La solución implementa defensa en profundidad alineada con **OWASP API Security Top 10**, el marco **MITRE ATLAS** (seguridad en sistemas de IA) y la legislación chilena de protección de datos (**Ley N° 19.628** y **Ley N° 21.719**):
+
+### 4.1 Cifrado en Tránsito (HTTPS / TLS 1.3) y Control de Perímetro
+* **Arquitectura Objetivo (Producción con Dominio Corporativo):** Terminación **HTTPS / TLS 1.3** en **AWS Application Load Balancer (ALB) / CloudFront** con certificados gestionados vía **AWS Certificate Manager (ACM)** y redirección forzosa HTTP → HTTPS (`301`), protegidos por **AWS WAF** (mitigación DDoS, rate limiting e inspección L7).
+* **Prototipo Funcional (Laboratorio EC2 por IP Elástica):** Dado que los certificados TLS públicos de CA requieren un nombre de dominio DNS registrado (no emitibles sobre direcciones IP crudas en AWS Learner Lab), el gateway **Nginx** opera sobre HTTP en el puerto `80` con aislamiento de red interna Docker (el contenedor `recommender-api` en el puerto `8000` no está expuesto a Internet, siendo accesible únicamente a través del proxy inverso Nginx) y reglas restrictivas en **AWS Security Groups**.
+
+### 4.2 Autenticación, Autorización y Gestión de Secretos
+* **Control de Acceso a APIs (OIDC / JWT & API Keys):** El diseño arquitectónico establece autenticación basada en tokens **OAuth 2.0 / JWT (RS256)** para sesiones de clientes del storefront y **API Keys / IAM Roles (mínimo privilegio)** para endpoints administrativos (`POST /api/v1/retrain`).
+* **Gestión de Secretos y Cifrado en Reposo:** En producción se utiliza **AWS Secrets Manager** (rotación automática de *salts* y llaves) y **AWS KMS (AES-256)** para cifrar volúmenes EBS, buckets S3 y tablas DynamoDB. En el repositorio Git está estrictamente prohibida la inclusión de credenciales, archivos `.env` o llaves `.pem`.
+
+### 4.3 Privacidad por Diseño y Guardrails Activos de IA
+* **Seudonimización Irreversible (Ley N° 19.628 y Ley N° 21.719):** Ningún identificador personal (PII) llega al motor de inferencia ni a los registros de observabilidad; los IDs de usuario se transforman en la capa de entrada mediante hashing criptográfico **SHA-256 + Salt**.
+* **Guardrails Activos (MITRE ATLAS):**
+  * *Guardrail de Entrada:* Validación estricta mediante expresiones regulares y esquemas Pydantic que bloquea intentos de inyección SQL/XSS o caracteres anómalos con **HTTP 400** antes de alcanzar el modelo.
+  * *Guardrail de Salida:* Filtrado determinista post-inferencia que excluye el 100% de productos sin inventario disponible (`stock == 0`).
+* **Endurecimiento de Contenedores:** Ejecución del microservicio FastAPI bajo usuario sin privilegios (`non-root` `appuser`), imagen base minimalista (`python:3.11-slim`) y dependencias con versiones fijadas.
+
+---
+
+## 5. Pipeline CI/CD (Build, Test y Deploy)
+
+El ciclo de vida del software y del modelo MLOps sigue un flujo automatizado y reproducible en tres etapas:
+
 ```text
-├── api/
-│   ├── Dockerfile            # Imagen ligera multi-etapa Python 3.11-slim (usuario non-root)
-│   ├── main.py               # API REST FastAPI, Guardrails, SHA-256, Cache-Aside y métricas Prometheus
-│   ├── requirements.txt      # Dependencias fijadas (pinned dependencies)
-│   └── train.py              # Pipeline MLOps de generación de dataset sintético y entrenamiento
-├── grafana/provisioning/     # Configuración automática de datasource Prometheus
-├── prometheus/               # Configuración de scraping de métricas (prometheus.yml)
-├── web/index.html            # Interfaz interactiva ShopFast, trazabilidad de 4 etapas y auditoría MLOps
-├── docker-compose.yml        # Orquestación de los 4 contenedores aislados
-└── nginx.conf                # Configuración de API Gateway y reverse proxy
+[GitHub (main)] ──► [1. BUILD & LINT] ──► [2. MLOps & TEST SUITE] ──► [3. DEPLOY & VERIFY]
+                     • python:3.11-slim    • train.py -> .joblib        • docker compose up -d
+                     • pinned deps         • /api/health (HTTP 200)     • Canary 10% / 24h (To-Be)
+                     • non-root user       • Suite CP-01 .. CP-10       • POST /api/v1/retrain
